@@ -154,9 +154,93 @@ def check_no_external_code(root):
     assert all(is_local(h) for h in sheets), f"external stylesheet: {sheets}"
 
 
+# ---------- Task 3: search files and AdMob ----------
+
+import json  # noqa: E402
+
+ADMOB_LINE = "google.com, pub-9929254309584268, DIRECT, f08c47fec0942fa0"
+PLAY_URL = "https://play.google.com/store/apps/details?id=com.devgarage.mygoalstracker"
+
+
+def read(root, rel):
+    path = root / rel
+    if not path.is_file():
+        raise AssertionError(f"missing {rel}")
+    return path.read_text(encoding="utf-8")
+
+
+def json_ld(page):
+    found = {}
+    for attrs, text in page.scripts:
+        if attrs.get("type") == "application/ld+json":
+            data = json.loads(text)
+            for item in data if isinstance(data, list) else [data]:
+                found[item.get("@type")] = item
+    return found
+
+
+def check_robots(root):
+    text = read(root, "robots.txt")
+    assert f"Sitemap: {SITE_URL}sitemap.xml" in text, "robots.txt has no Sitemap line"
+
+
+def check_sitemap(root):
+    text = read(root, "sitemap.xml")
+    assert f"<loc>{SITE_URL}</loc>" in text, "sitemap.xml does not list the home page"
+
+
+def check_app_ads(root):
+    lines = [l.strip() for l in read(root, "app-ads.txt").splitlines() if l.strip()]
+    assert lines == [ADMOB_LINE], f"app-ads.txt is {lines}"
+
+
+def check_404(root):
+    page = load(root, "404.html")
+    assert page.title, "404.html has no title"
+    assert "/" in page.anchors, "404.html has no link home"
+    assert page.metas.get("robots", "").startswith("noindex"), "404.html is indexable"
+
+
+def check_app_data(root):
+    app = json_ld(load(root, "index.html")).get("SoftwareApplication")
+    assert app, "no SoftwareApplication JSON-LD"
+    assert app.get("name") == "My Goals Tracker", f"name is {app.get('name')}"
+    assert app.get("operatingSystem") == "ANDROID", "operatingSystem is not ANDROID"
+    assert app.get("url") == PLAY_URL, f"url is {app.get('url')}"
+    offers = app.get("offers", {})
+    assert str(offers.get("price")) == "0", f"price is {offers.get('price')}"
+
+
+def check_faq_data(root):
+    page = load(root, "index.html")
+    faq = json_ld(page).get("FAQPage")
+    assert faq, "no FAQPage JSON-LD"
+    asked = [q["name"] for q in faq.get("mainEntity", [])]
+    assert asked == page.summaries, f"FAQ data {asked} != visible {page.summaries}"
+
+
+def check_share_tags(root):
+    page = load(root, "index.html")
+    for key in ("og:title", "og:description", "og:image", "og:url", "twitter:card"):
+        assert page.metas.get(key), f"no {key}"
+    image = page.metas["og:image"]
+    assert image.startswith(SITE_URL), f"og:image is not absolute: {image}"
+    assert (root / image[len(SITE_URL):]).is_file(), f"og:image file missing: {image}"
+
+
+def check_icons(root):
+    page = load(root, "index.html")
+    rels = {l.get("rel"): l.get("href") for l in page.links}
+    for rel in ("icon", "apple-touch-icon"):
+        assert rels.get(rel), f"no <link rel={rel}>"
+        assert (root / rels[rel].lstrip("/")).is_file(), f"{rel} file missing"
+
+
 CHECKS = [check_head, check_one_h1, check_play_links, check_privacy_link,
           check_images, check_local_files_exist, check_questions,
-          check_no_external_code]
+          check_no_external_code, check_robots, check_sitemap, check_app_ads,
+          check_404, check_app_data, check_faq_data, check_share_tags,
+          check_icons]
 
 
 def main():
