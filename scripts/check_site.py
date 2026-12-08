@@ -7,7 +7,7 @@ import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
-SITE_URL = "https://bharatghimire005.github.io/"
+SITE_URL = "https://mygoalstracker.github.io/"
 
 
 class Page(HTMLParser):

@@ -1,7 +1,7 @@
-# bharatghimire005.github.io
+# mygoalstracker.github.io
 
 The website for **My Goals Tracker** (Android): one plain HTML page served by GitHub
-Pages at https://bharatghimire005.github.io/. No build step and nothing to install.
+Pages at https://mygoalstracker.github.io/. No build step and nothing to install.
 
 ## Files
 
@@ -30,7 +30,8 @@ Every line should say PASS.
 
 ## Publish
 
-Push to the `main` branch of the GitHub repo `bharatghimire005.github.io`.
+Push to the `main` branch of the repo `mygoalstracker.github.io` in the GitHub
+organization `mygoalstracker` (the org name must match for the address to work).
 GitHub Pages serves it within a minute or two (Settings > Pages: deploy from branch
 `main`, folder `/`).
 
@@ -44,6 +45,6 @@ GitHub Pages serves it within a minute or two (Settings > Pages: deploy from bra
 ## After the first publish
 
 1. Add the site to Google Search Console and submit `sitemap.xml`.
-2. In Play Console, set the developer website to `https://bharatghimire005.github.io/`
+2. In Play Console, set the developer website to `https://mygoalstracker.github.io/`
    so AdMob can find `app-ads.txt`.
 3. Optional: swap the "Get it on Google Play" pills for Google's official badge.
