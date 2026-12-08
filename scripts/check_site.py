@@ -24,7 +24,9 @@ class Page(HTMLParser):
         self.h1 = 0
         self.scripts = []  # (attrs, text)
         self.summaries = []
+        self.answers = []  # text of the <p> inside each <details>
         self.details = 0
+        self._in_details = False
         self._capture = None  # "title" | "summary" | "script"
         self._buf = []
         self._script_attrs = None
@@ -48,12 +50,15 @@ class Page(HTMLParser):
             self.h1 += 1
         elif tag == "details":
             self.details += 1
-        if tag in ("title", "summary", "script"):
+            self._in_details = True
+        if tag in ("title", "summary", "script") or (tag == "p" and self._in_details):
             self._capture, self._buf = tag, []
             if tag == "script":
                 self._script_attrs = a
 
     def handle_endtag(self, tag):
+        if tag == "details":
+            self._in_details = False
         if tag != self._capture:
             return
         text = " ".join("".join(self._buf).split())
@@ -61,6 +66,8 @@ class Page(HTMLParser):
             self.title = text
         elif tag == "summary":
             self.summaries.append(text)
+        elif tag == "p":
+            self.answers.append(text)
         else:
             self.scripts.append((self._script_attrs, "".join(self._buf)))
         self._capture = None
@@ -217,6 +224,10 @@ def check_faq_data(root):
     assert faq, "no FAQPage JSON-LD"
     asked = [q["name"] for q in faq.get("mainEntity", [])]
     assert asked == page.summaries, f"FAQ data {asked} != visible {page.summaries}"
+    answered = [q["acceptedAnswer"]["text"] for q in faq["mainEntity"]]
+    for data, shown in zip(answered, page.answers):
+        assert data == shown, f"FAQ data answer differs from the page: {data!r} vs {shown!r}"
+    assert len(answered) == len(page.answers), "FAQ answer count differs from the page"
 
 
 def check_share_tags(root):
@@ -236,7 +247,22 @@ def check_icons(root):
         assert (root / rels[rel].lstrip("/")).is_file(), f"{rel} file missing"
 
 
-CHECKS = [check_head, check_one_h1, check_play_links, check_privacy_link,
+# ---------- Final review: claims the app does not back up ----------
+
+FALSE_CLAIMS = [
+    "nothing sent anywhere",          # AdMob ad requests send device data to Google
+    "Your data stays on your phone",  # same: only goals/tasks/answers stay on the phone
+    "under a minute",                 # onboarding is several screens plus consent
+]
+
+
+def check_no_false_claims(root):
+    text = read(root, "index.html")
+    found = [c for c in FALSE_CLAIMS if c.lower() in text.lower()]
+    assert not found, f"page makes claims the app does not back up: {found}"
+
+
+CHECKS = [check_no_false_claims, check_head, check_one_h1, check_play_links, check_privacy_link,
           check_images, check_local_files_exist, check_questions,
           check_no_external_code, check_robots, check_sitemap, check_app_ads,
           check_404, check_app_data, check_faq_data, check_share_tags,
