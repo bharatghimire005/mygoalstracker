@@ -1,7 +1,2 @@
-_site/
-.jekyll-cache/
-.sass-cache/
-.bundle/
-vendor/
 .superpowers/
 .DS_Store
