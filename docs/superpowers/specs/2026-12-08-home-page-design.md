@@ -28,8 +28,8 @@ Google Play. Success = installs that come from the page's Play links.
 
 ## Constraints
 
-- Separate repo from the Android project: `mygoalstracker.github.io` in the GitHub org `mygoalstracker` (org
-  site), served at `https://mygoalstracker.github.io/`.
+- Separate repo from the Android project: `mygoalstracker` under the `bharatghimire005` account (project
+  site), served at `https://bharatghimire005.github.io/mygoalstracker/`.
 - Plain HTML and CSS served as-is by GitHub Pages. No build step, no Ruby, no Node.
   Publishing = push to `main`.
 - Privacy policy stays at `https://bharatghimire005.github.io/mygoalstracker-privacy/`

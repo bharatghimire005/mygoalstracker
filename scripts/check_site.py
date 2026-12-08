@@ -7,7 +7,8 @@ import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
-SITE_URL = "https://mygoalstracker.github.io/"
+SITE_URL = "https://bharatghimire005.github.io/mygoalstracker/"
+BASE_PATH = "/mygoalstracker/"  # where GitHub Pages serves this project site
 
 
 class Page(HTMLParser):
@@ -106,6 +107,18 @@ def is_local(url):
     return url and not url.startswith(("http://", "https://", "mailto:", "#", "data:"))
 
 
+def local_path(root, ref):
+    """File a local href/src points to. Root-absolute refs must sit under BASE_PATH."""
+    path = ref.split("#")[0].split("?")[0]
+    if path.startswith("/"):
+        assert path.startswith(BASE_PATH), f"absolute path outside {BASE_PATH}: {ref}"
+        path = path[len(BASE_PATH):]
+    target = root / (path or "index.html")
+    if path in ("", "./") or target.is_dir():
+        target = target / "index.html" if target.is_dir() else root / "index.html"
+    return target
+
+
 def check_one_h1(root):
     page = load(root, "index.html")
     assert page.h1 == 1, f"{page.h1} <h1> elements"
@@ -134,16 +147,16 @@ def check_images(root):
 
 
 def check_local_files_exist(root):
-    page = load(root, "index.html")
-    refs = page.anchors + [i.get("src", "") for i in page.imgs]
-    refs += [l.get("href", "") for l in page.links]
-    for ref in refs:
-        if is_local(ref):
-            path = ref.split("#")[0].split("?")[0].lstrip("/")
-            target = root / (path or "index.html")
-            if target.is_dir():
-                target = target / "index.html"
-            assert target.is_file(), f"broken local reference: {ref}"
+    for rel in ("index.html", "404.html"):
+        page = load(root, rel)
+        refs = page.anchors + [i.get("src", "") for i in page.imgs]
+        refs += [l.get("href", "") for l in page.links]
+        for ref in refs:
+            if is_local(ref):
+                if rel == "404.html":
+                    # 404.html is served at any depth, so it must use absolute paths
+                    assert ref.startswith(BASE_PATH), f"404.html ref is not absolute: {ref}"
+                assert local_path(root, ref).is_file(), f"{rel}: broken local reference: {ref}"
 
 
 def check_questions(root):
@@ -165,7 +178,6 @@ def check_no_external_code(root):
 
 import json  # noqa: E402
 
-ADMOB_LINE = "google.com, pub-9929254309584268, DIRECT, f08c47fec0942fa0"
 PLAY_URL = "https://play.google.com/store/apps/details?id=com.devgarage.mygoalstracker"
 
 
@@ -186,25 +198,15 @@ def json_ld(page):
     return found
 
 
-def check_robots(root):
-    text = read(root, "robots.txt")
-    assert f"Sitemap: {SITE_URL}sitemap.xml" in text, "robots.txt has no Sitemap line"
-
-
 def check_sitemap(root):
     text = read(root, "sitemap.xml")
     assert f"<loc>{SITE_URL}</loc>" in text, "sitemap.xml does not list the home page"
 
 
-def check_app_ads(root):
-    lines = [l.strip() for l in read(root, "app-ads.txt").splitlines() if l.strip()]
-    assert lines == [ADMOB_LINE], f"app-ads.txt is {lines}"
-
-
 def check_404(root):
     page = load(root, "404.html")
     assert page.title, "404.html has no title"
-    assert "/" in page.anchors, "404.html has no link home"
+    assert BASE_PATH in page.anchors, "404.html has no link home"
     assert page.metas.get("robots", "").startswith("noindex"), "404.html is indexable"
 
 
@@ -244,7 +246,7 @@ def check_icons(root):
     rels = {l.get("rel"): l.get("href") for l in page.links}
     for rel in ("icon", "apple-touch-icon"):
         assert rels.get(rel), f"no <link rel={rel}>"
-        assert (root / rels[rel].lstrip("/")).is_file(), f"{rel} file missing"
+        assert local_path(root, rels[rel]).is_file(), f"{rel} file missing"
 
 
 # ---------- Final review: claims the app does not back up ----------
@@ -264,7 +266,7 @@ def check_no_false_claims(root):
 
 CHECKS = [check_no_false_claims, check_head, check_one_h1, check_play_links, check_privacy_link,
           check_images, check_local_files_exist, check_questions,
-          check_no_external_code, check_robots, check_sitemap, check_app_ads,
+          check_no_external_code, check_sitemap,
           check_404, check_app_data, check_faq_data, check_share_tags,
           check_icons]
 
