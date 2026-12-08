@@ -89,7 +89,74 @@ def check_head(root):
     assert canon == [SITE_URL], f"canonical is {canon}"
 
 
-CHECKS = [check_head]
+# ---------- Task 2: home page ----------
+
+PLAY_ID = "id=com.devgarage.mygoalstracker"
+PRIVACY_URL = "https://bharatghimire005.github.io/mygoalstracker-privacy/"
+
+
+def is_local(url):
+    return url and not url.startswith(("http://", "https://", "mailto:", "#", "data:"))
+
+
+def check_one_h1(root):
+    page = load(root, "index.html")
+    assert page.h1 == 1, f"{page.h1} <h1> elements"
+
+
+def check_play_links(root):
+    page = load(root, "index.html")
+    play = [h for h in page.anchors if h.startswith("https://play.google.com/")]
+    assert len(play) >= 3, f"only {len(play)} Play links"
+    for h in play:
+        assert PLAY_ID in h, f"Play link without app id: {h}"
+        assert "referrer=" in h, f"Play link without referrer: {h}"
+
+
+def check_privacy_link(root):
+    page = load(root, "index.html")
+    assert PRIVACY_URL in page.anchors, "no link to the privacy policy"
+
+
+def check_images(root):
+    page = load(root, "index.html")
+    assert page.imgs, "no images"
+    for img in page.imgs:
+        for attr in ("alt", "width", "height"):
+            assert attr in img, f"<img src={img.get('src')}> has no {attr}"
+
+
+def check_local_files_exist(root):
+    page = load(root, "index.html")
+    refs = page.anchors + [i.get("src", "") for i in page.imgs]
+    refs += [l.get("href", "") for l in page.links]
+    for ref in refs:
+        if is_local(ref):
+            path = ref.split("#")[0].split("?")[0].lstrip("/")
+            target = root / (path or "index.html")
+            if target.is_dir():
+                target = target / "index.html"
+            assert target.is_file(), f"broken local reference: {ref}"
+
+
+def check_questions(root):
+    page = load(root, "index.html")
+    assert page.details >= 5, f"only {page.details} <details>"
+    assert len(page.summaries) == page.details, "a <details> has no <summary>"
+    assert all(page.summaries), "empty <summary>"
+
+
+def check_no_external_code(root):
+    page = load(root, "index.html")
+    assert not [a for a, _ in page.scripts if a.get("src")], "page loads a script"
+    sheets = [l["href"] for l in page.links if l.get("rel") == "stylesheet"]
+    assert sheets, "no stylesheet"
+    assert all(is_local(h) for h in sheets), f"external stylesheet: {sheets}"
+
+
+CHECKS = [check_head, check_one_h1, check_play_links, check_privacy_link,
+          check_images, check_local_files_exist, check_questions,
+          check_no_external_code]
 
 
 def main():
